@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Discord Clone</title>
+<style>
+  /* Стили встроены */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg-base: #0e0f12; --bg-panel: #15171b; --bg-chat: #1a1c21; --bg-input: #23252c;
+    --bg-hover: #2a2c34; --bg-members: #15171b; --text-primary: #eceef1;
+    --text-secondary: #90939c; --text-muted: #5c5f69; --accent: #5865f2;
+    --accent-hover: #4752c4; --success: #3ba55d; --danger: #ed4245;
+    --radius: 12px; --shadow: 0 6px 24px rgba(0,0,0,0.5);
+  }
+  body { font-family: "gg sans", "Noto Sans", sans-serif; background: var(--bg-base); color: var(--text-primary); height: 100vh; overflow: hidden; -webkit-font-smoothing: antialiased; font-size: 15px; }
+  .login-screen { position: fixed; inset: 0; background: radial-gradient(circle at center, #1b1d24 0%, #0b0c0f 100%); display: flex; align-items: center; justify-content: center; z-index: 999; }
+  .login-card { background: var(--bg-panel); padding: 48px; border-radius: 16px; width: 400px; max-width: 90%; box-shadow: var(--shadow); text-align: center; }
+  .login-card h1 { font-size: 28px; margin-bottom: 8px; font-weight: 700; }
+  .login-card p { color: var(--text-secondary); margin-bottom: 24px; font-size: 14px; }
+  .login-card input { width: 100%; background: var(--bg-input); border: 1px solid transparent; border-radius: var(--radius); padding: 14px 16px; color: var(--text-primary); font-size: 15px; outline: none; margin-bottom: 16px; font-family: inherit; transition: border-color .15s ease; }
+  .login-card input:focus { border-color: var(--accent); }
+  .login-card button { width: 100%; padding: 14px; background: var(--accent); border: none; border-radius: var(--radius); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background .15s ease; }
+  .login-card button:hover { background: var(--accent-hover); }
+  .app { display: flex; height: 100vh; }
+  .server-list { width: 76px; background: var(--bg-base); display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 10px; flex-shrink: 0; }
+  .server-icon { width: 50px; height: 50px; border-radius: 50%; background: var(--bg-panel); display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 600; cursor: pointer; transition: border-radius .2s ease, background .2s ease; }
+  .server-icon:hover, .server-icon.active { border-radius: 16px; background: var(--accent); }
+  .divider { width: 34px; height: 2px; background: var(--bg-panel); border-radius: 1px; }
+  .channel-panel { width: 250px; background: var(--bg-panel); display: flex; flex-direction: column; flex-shrink: 0; }
+  .server-header { height: 56px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 15px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .channels { flex: 1; overflow-y: auto; padding: 12px 10px; }
+  .category { padding: 18px 10px 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); letter-spacing: .5px; }
+  .channel, .voice-channel { padding: 10px 12px; margin: 3px 0; border-radius: 8px; color: var(--text-secondary); font-size: 15px; cursor: pointer; user-select: none; transition: background .15s ease, color .15s ease; }
+  .channel:hover, .voice-channel:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .channel.active { background: var(--bg-input); color: var(--text-primary); font-weight: 500; }
+  .voice-channel { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .voice-channel.joined { color: var(--success); }
+  .voice-users { width: 100%; padding-left: 22px; margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+  .voice-user-item { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); padding: 3px 0; }
+  .vu-avatar { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #fff; }
+  .vu-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vu-mute { font-size: 12px; color: var(--danger); }
+  .user-panel { height: 60px; background: rgba(0,0,0,0.3); padding: 0 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .user-panel:hover { background: rgba(0,0,0,0.4); }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; }
+  .avatar.small { width: 40px; height: 40px; font-size: 16px; }
+  .user-info { flex: 1; overflow: hidden; }
+  .username { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+  .status { font-size: 11px; color: var(--text-secondary); }
+  .controls { display: flex; gap: 10px; font-size: 16px; color: var(--text-secondary); }
+  .controls span { transition: color .15s ease; padding: 6px; border-radius: 6px; cursor: pointer; }
+  .controls span:hover { color: var(--text-primary); background: var(--bg-hover); }
+  .chat-panel { flex: 1; display: flex; flex-direction: column; background: var(--bg-chat); min-width: 0; }
+  .chat-header { height: 56px; padding: 0 20px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 16px; }
+  .hash { font-size: 24px; color: var(--text-muted); }
+  .messages { flex: 1; overflow-y: auto; padding: 16px 20px 8px; display: flex; flex-direction: column; gap: 4px; scroll-behavior: smooth; }
+  .message { display: flex; gap: 16px; padding: 8px 10px; border-radius: 8px; }
+  .message:hover { background: rgba(0,0,0,0.15); }
+  .msg-content { flex: 1; min-width: 0; }
+  .msg-header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+  .msg-author { font-weight: 600; color: var(--text-primary); font-size: 15px; }
+  .msg-time { font-size: 12px; color: var(--text-muted); }
+  .msg-text { font-size: 15px; color: var(--text-primary); line-height: 1.45; word-wrap: break-word; white-space: pre-wrap; }
+  .empty-state { color: var(--text-muted); text-align: center; margin-top: 40px; font-size: 14px; }
+  .chat-input-wrap { padding: 0 20px 24px; position: relative; }
+  #chat-input { width: 100%; background: var(--bg-input); border: none; border-radius: var(--radius); padding: 14px 90px 14px 18px; color: var(--text-primary); font-size: 15px; outline: none; font-family: inherit; transition: background .15s ease, box-shadow .15s ease; }
+  #chat-input:focus { background: #2a2c34; box-shadow: 0 0 0 2px rgba(88,101,242,0.35); }
+  .input-actions { position: absolute; right: 32px; top: 50%; transform: translateY(-50%); display: flex; gap: 10px; align-items: center; }
+  .emoji-btn, .send-btn { color: var(--text-secondary); cursor: pointer; font-size: 18px; padding: 4px; transition: color .15s ease; }
+  .send-btn:hover { color: var(--accent); }
+  .members-panel { width: 220px; background: var(--bg-members); padding: 20px 12px; overflow-y: auto; border-left: 1px solid rgba(255,255,255,0.03); }
+  .member { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 8px; }
+  .member:hover { background: var(--bg-hover); }
+  .member-info { flex: 1; }
+  .member-name { font-size: 14px; font-weight: 500; }
+  .member-status { font-size: 11px; color: var(--text-secondary); }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .2s ease; z-index: 1000; backdrop-filter: blur(6px); }
+  .modal-overlay.active { opacity: 1; pointer-events: all; }
+  .modal { background: var(--bg-panel); padding: 32px; border-radius: 16px; width: 380px; max-width: 90%; box-shadow: var(--shadow); }
+  .modal h2 { font-size: 22px; margin-bottom: 20px; text-align: center; }
+  .modal label { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-secondary); margin: 14px 0 8px; }
+  .modal input[type="text"] { width: 100%; background: var(--bg-input); border: none; border-radius: var(--radius); padding: 12px 14px; color: var(--text-primary); font-size: 14px; outline: none; }
+  .modal input[type="color"] { width: 100%; height: 44px; border: none; border-radius: var(--radius); background: var(--bg-input); cursor: pointer; padding: 6px; }
+  .modal-actions { display: flex; gap: 12px; margin-top: 28px; justify-content: flex-end; }
+  .btn-primary, .btn-secondary { padding: 12px 22px; border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-secondary { background: var(--bg-input); color: var(--text-primary); }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.4); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div class="login-screen" id="login-screen">
+  <div class="login-card">
+    <h1>Discord Clone</h1>
+    <p>Введи свой ник чтобы зайти</p>
+    <input type="text" id="login-name" placeholder="Твой ник" maxlength="20" autocomplete="off">
+    <button id="login-btn">Войти</button>
+  </div>
+</div>
+
+<div class="app" id="app" style="display:none">
+  <div class="server-list">
+    <div class="server-icon home active">D</div>
+    <div class="divider"></div>
+    <div class="server-icon">🎮</div>
+    <div class="server-icon">🔥</div>
+  </div>
+
+  <div class="channel-panel">
+    <div class="server-header">
+      <span>Test Server</span>
+      <span>⌄</span>
+    </div>
+    <div class="channels">
+      <div class="category">Текстовые</div>
+      <div class="channel active" data-ch="general"># general</div>
+      <div class="channel" data-ch="memes"># memes</div>
+
+      <div class="category">Голосовые</div>
+      <div class="voice-channel" data-ch="voice-general">
+        <span>🔊</span> General
+        <div class="voice-users" id="voice-users-general"></div>
+      </div>
+      <div class="voice-channel" data-ch="voice-chill">
+        <span>🔊</span> Chill
+        <div class="voice-users" id="voice-users-chill"></div>
+      </div>
+    </div>
+
+    <div class="user-panel" id="user-panel">
+      <div class="avatar" id="my-avatar">A</div>
+      <div class="user-info">
+        <div class="username" id="my-name">Alpha</div>
+        <div class="status" id="my-status">Online</div>
+      </div>
+      <div class="controls">
+        <span id="btn-mute">🎤</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-panel">
+    <div class="chat-header">
+      <span class="hash">#</span>
+      <span id="chat-title">general</span>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="chat-input-wrap">
+      <input type="text" id="chat-input" placeholder="Написать сообщение..." autocomplete="off">
+      <div class="input-actions">
+        <div class="send-btn" id="send-btn">➤</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="members-panel" id="members-panel"></div>
+</div>
+
+<div class="modal-overlay" id="profile-modal">
+  <div class="modal">
+    <h2>Профиль</h2>
+    <label>Имя</label>
+    <input type="text" id="edit-name" maxlength="20">
+    <label>Статус</label>
+    <input type="text" id="edit-status" maxlength="30">
+    <label>Цвет аватарки</label>
+    <input type="color" id="edit-color" value="#5865f2">
+    <div class="modal-actions">
+      <button class="btn-secondary" id="modal-cancel">Отмена</button>
+      <button class="btn-primary" id="modal-save">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
